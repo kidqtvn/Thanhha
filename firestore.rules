@@ -1,0 +1,429 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'QUOCTHANH2502@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNonNegativeNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'phone', 'shiftCloseTime', 'branches', 'staff', 'seeded', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'phone', 'shiftCloseTime', 'branches', 'staff', 'customerGroups', 'openingFunds', 'seeded', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isNonEmptyString(data.name, 120) &&
+      isBoundedString(data.phone, 6, 24) &&
+      isBoundedString(data.shiftCloseTime, 4, 10) &&
+      data.branches is list &&
+      data.branches.size() >= 1 &&
+      data.branches.size() <= 10 &&
+      data.branches[0] is string &&
+      data.branches[0].size() >= 1 &&
+      data.branches[0].size() <= 80 &&
+      data.staff is list &&
+      data.staff.size() <= 20 &&
+      (data.staff.size() == 0 || (
+        data.staff[0] is map &&
+        data.staff[0].keys().hasAll(['id', 'name', 'phone', 'role', 'branch']) &&
+        data.staff[0].keys().hasOnly(['id', 'name', 'phone', 'email', 'avatar', 'role', 'roleKey', 'pin', 'branch']) &&
+        isNonEmptyString(data.staff[0].id, 64) &&
+        isNonEmptyString(data.staff[0].name, 100) &&
+        isBoundedString(data.staff[0].phone, 6, 24) &&
+        (!('email' in data.staff[0]) || (data.staff[0].email is string && data.staff[0].email.size() <= 120)) &&
+        (!('avatar' in data.staff[0]) || (data.staff[0].avatar is string && data.staff[0].avatar.size() <= 45000)) &&
+        isNonEmptyString(data.staff[0].role, 80) &&
+        (!('roleKey' in data.staff[0]) || data.staff[0].roleKey in ['owner', 'manager', 'cashier', 'technician', 'accountant']) &&
+        (!('pin' in data.staff[0]) || (data.staff[0].pin is string && data.staff[0].pin.size() <= 8)) &&
+        isNonEmptyString(data.staff[0].branch, 80)
+      )) &&
+      (!('customerGroups' in data) || (
+        data.customerGroups is list &&
+        data.customerGroups.size() >= 1 &&
+        data.customerGroups.size() <= 15 &&
+        isBoundedString(data.customerGroups[0], 1, 40)
+      )) &&
+      (!('openingFunds' in data) || (
+        data.openingFunds is map &&
+        data.openingFunds.keys().hasAll(['cash', 'bank', 'ewallet']) &&
+        data.openingFunds.keys().hasOnly(['cash', 'bank', 'ewallet']) &&
+        isNonNegativeNumber(data.openingFunds.cash) &&
+        isNonNegativeNumber(data.openingFunds.bank) &&
+        isNonNegativeNumber(data.openingFunds.ewallet)
+      )) &&
+      data.seeded is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.keys().hasAll([
+        'ownerId', 'sku', 'name', 'category', 'brand', 'imei', 'condition', 'quantity',
+        'costPrice', 'sellPrice', 'branch', 'status', 'warrantyMonths', 'imageKey',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'sku', 'name', 'category', 'brand', 'imei', 'condition', 'quantity',
+        'costPrice', 'sellPrice', 'branch', 'status', 'warrantyMonths', 'imageKey',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isBoundedString(data.sku, 2, 40) &&
+      isBoundedString(data.name, 2, 140) &&
+      data.category in ['Điện thoại', 'Laptop', 'Đồng hồ', 'Phụ kiện'] &&
+      isNonEmptyString(data.brand, 60) &&
+      isBoundedString(data.imei, 4, 40) &&
+      isBoundedString(data.condition, 2, 60) &&
+      isNonNegativeNumber(data.quantity) &&
+      isNonNegativeNumber(data.costPrice) &&
+      isNonNegativeNumber(data.sellPrice) &&
+      isBoundedString(data.branch, 2, 80) &&
+      data.status in ['in_stock', 'sold', 'repairing', 'pawned'] &&
+      isNonNegativeNumber(data.warrantyMonths) &&
+      isNonEmptyString(data.imageKey, 40) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+        'ownerId', 'code', 'customerName', 'customerPhone', 'itemName', 'imei',
+        'branch', 'paymentMethod', 'totalAmount', 'costAmount', 'paidAmount',
+        'debtAmount', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'code', 'customerName', 'customerPhone', 'itemName', 'imei',
+        'branch', 'paymentMethod', 'totalAmount', 'costAmount', 'paidAmount',
+        'debtAmount', 'status', 'discountAmount', 'tradeInCredit', 'tradeInSummary',
+        'staffName', 'items', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isBoundedString(data.code, 3, 32) &&
+      isNonEmptyString(data.customerName, 100) &&
+      isBoundedString(data.customerPhone, 6, 24) &&
+      isBoundedString(data.itemName, 2, 160) &&
+      isBoundedString(data.imei, 2, 40) &&
+      isBoundedString(data.branch, 2, 80) &&
+      data.paymentMethod in ['Tiền mặt', 'Chuyển khoản', 'Quẹt thẻ', 'Trả góp'] &&
+      isNonNegativeNumber(data.totalAmount) &&
+      isNonNegativeNumber(data.costAmount) &&
+      isNonNegativeNumber(data.paidAmount) &&
+      isNonNegativeNumber(data.debtAmount) &&
+      data.status in ['completed', 'partial', 'cancelled'] &&
+      (!('discountAmount' in data) || isNonNegativeNumber(data.discountAmount)) &&
+      (!('tradeInCredit' in data) || isNonNegativeNumber(data.tradeInCredit)) &&
+      (!('tradeInSummary' in data) || (data.tradeInSummary is string && data.tradeInSummary.size() <= 160)) &&
+      (!('staffName' in data) || (data.staffName is string && data.staffName.size() <= 100)) &&
+      (!('items' in data) || (
+        data.items is list &&
+        data.items.size() <= 20 &&
+        (data.items.size() == 0 || (
+          data.items[0] is map &&
+          data.items[0].keys().hasAll(['itemId', 'name', 'imei', 'qty', 'unitPrice', 'costPrice']) &&
+          data.items[0].keys().hasOnly(['itemId', 'name', 'imei', 'qty', 'unitPrice', 'costPrice']) &&
+          isNonEmptyString(data.items[0].itemId, 128) &&
+          isNonEmptyString(data.items[0].name, 140) &&
+          isBoundedString(data.items[0].imei, 2, 40) &&
+          isNonNegativeNumber(data.items[0].qty) &&
+          isNonNegativeNumber(data.items[0].unitPrice) &&
+          isNonNegativeNumber(data.items[0].costPrice)
+        ))
+      )) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRepairTicket(data) {
+      return data.keys().hasAll([
+        'ownerId', 'code', 'customerName', 'customerPhone', 'deviceName', 'imei',
+        'issueDesc', 'technician', 'partsCost', 'laborFee', 'totalCost',
+        'branch', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'code', 'customerName', 'customerPhone', 'deviceName', 'imei',
+        'issueDesc', 'technician', 'partsCost', 'laborFee', 'totalCost',
+        'branch', 'status', 'receivedAtMs', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isBoundedString(data.code, 3, 32) &&
+      isNonEmptyString(data.customerName, 100) &&
+      isBoundedString(data.customerPhone, 6, 24) &&
+      isBoundedString(data.deviceName, 2, 140) &&
+      isBoundedString(data.imei, 2, 40) &&
+      isBoundedString(data.issueDesc, 2, 300) &&
+      isNonEmptyString(data.technician, 80) &&
+      isNonNegativeNumber(data.partsCost) &&
+      isNonNegativeNumber(data.laborFee) &&
+      isNonNegativeNumber(data.totalCost) &&
+      isBoundedString(data.branch, 2, 80) &&
+      data.status in ['received', 'repairing', 'waiting_pickup', 'returned'] &&
+      (!('receivedAtMs' in data) || isNonNegativeNumber(data.receivedAtMs)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceContract(data) {
+      return data.keys().hasAll([
+        'ownerId', 'code', 'contractType', 'customerName', 'customerPhone',
+        'assetName', 'imei', 'principalAmount', 'paidAmount', 'interestRate',
+        'termMonths', 'branch', 'status', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'code', 'contractType', 'customerName', 'customerPhone',
+        'assetName', 'imei', 'principalAmount', 'paidAmount', 'interestRate',
+        'termMonths', 'branch', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isBoundedString(data.code, 3, 32) &&
+      data.contractType in ['pawn', 'installment'] &&
+      isNonEmptyString(data.customerName, 100) &&
+      isBoundedString(data.customerPhone, 6, 24) &&
+      isBoundedString(data.assetName, 2, 140) &&
+      isBoundedString(data.imei, 2, 40) &&
+      isNonNegativeNumber(data.principalAmount) &&
+      isNonNegativeNumber(data.paidAmount) &&
+      isNonNegativeNumber(data.interestRate) &&
+      isNonNegativeNumber(data.termMonths) &&
+      isBoundedString(data.branch, 2, 80) &&
+      data.status in ['active', 'overdue', 'settled'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCashbookEntry(data) {
+      return data.keys().hasAll([
+        'ownerId', 'code', 'txType', 'category', 'fundAccount', 'amount',
+        'note', 'branch', 'refCode', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'code', 'txType', 'category', 'fundAccount', 'amount',
+        'note', 'branch', 'refCode', 'staffName', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isBoundedString(data.code, 3, 32) &&
+      data.txType in ['thu', 'chi'] &&
+      isBoundedString(data.category, 2, 60) &&
+      data.fundAccount in ['cash', 'bank', 'ewallet'] &&
+      isNonNegativeNumber(data.amount) &&
+      isNonEmptyString(data.note, 240) &&
+      isBoundedString(data.branch, 2, 80) &&
+      isNonEmptyString(data.refCode, 40) &&
+      (!('staffName' in data) || (data.staffName is string && data.staffName.size() <= 100)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCustomerRecord(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'phone', 'address', 'tier', 'totalSpent', 'debtBalance', 'notes', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'phone', 'address', 'tier', 'totalSpent', 'debtBalance', 'notes', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isNonEmptyString(data.name, 100) &&
+      isBoundedString(data.phone, 6, 24) &&
+      data.address is string &&
+      data.address.size() <= 180 &&
+      isBoundedString(data.tier, 1, 40) &&
+      isNonNegativeNumber(data.totalSpent) &&
+      isNonNegativeNumber(data.debtBalance) &&
+      data.notes is string &&
+      data.notes.size() <= 240 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Admin Registry (Read-only self check) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedUser() && request.auth.uid == adminId;
+      allow list, write: if false;
+    }
+
+    // --- Store Configuration ---
+    match /stores/{storeId} {
+      allow get: if isValidId(storeId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(storeId) && isVerifiedUser() &&
+        isValidStoreConfig(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(storeId) && isVerifiedUser() &&
+        isValidStoreConfig(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'shiftCloseTime', 'branches', 'staff', 'customerGroups', 'openingFunds', 'seeded', 'updatedAt'])
+        );
+      allow delete: if isValidId(storeId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Inventory (IMEI / Serial) ---
+    match /inventory/{itemId} {
+      allow get: if isValidId(itemId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(itemId) && isVerifiedUser() &&
+        isValidInventoryItem(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isVerifiedUser() &&
+        isValidInventoryItem(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'quantity', 'updatedAt'])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['sellPrice', 'costPrice', 'quantity', 'status', 'condition', 'branch', 'warrantyMonths', 'updatedAt']))
+        );
+      allow delete: if isValidId(itemId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Invoices ---
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(invoiceId) && isVerifiedUser() &&
+        isValidInvoice(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(invoiceId) && isVerifiedUser() &&
+        isValidInvoice(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().status != 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'debtAmount', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(invoiceId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Repair & Warranty Tickets ---
+    match /repairs/{repairId} {
+      allow get: if isValidId(repairId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(repairId) && isVerifiedUser() &&
+        isValidRepairTicket(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(repairId) && isVerifiedUser() &&
+        isValidRepairTicket(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().status != 'returned' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'technician', 'partsCost', 'laborFee', 'totalCost', 'issueDesc', 'updatedAt']))
+        );
+      allow delete: if isValidId(repairId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Pawn & Installment Contracts ---
+    match /contracts/{contractId} {
+      allow get: if isValidId(contractId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(contractId) && isVerifiedUser() &&
+        isValidFinanceContract(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(contractId) && isVerifiedUser() &&
+        isValidFinanceContract(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (existing().status != 'settled' && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(contractId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Cashbook Ledger ---
+    match /cashbook/{txId} {
+      allow get: if isValidId(txId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(txId) && isVerifiedUser() &&
+        isValidCashbookEntry(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(txId) && isVerifiedUser() &&
+        isValidCashbookEntry(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+        );
+      allow delete: if isValidId(txId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Customers & Debt ---
+    match /customers/{customerId} {
+      allow get: if isValidId(customerId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(customerId) && isVerifiedUser() &&
+        isValidCustomerRecord(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(customerId) && isVerifiedUser() &&
+        isValidCustomerRecord(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'address', 'tier', 'totalSpent', 'debtBalance', 'notes', 'updatedAt'])
+        );
+      allow delete: if isValidId(customerId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

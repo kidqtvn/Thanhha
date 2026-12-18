@@ -1,0 +1,6 @@
+{
+  "name": "ChViet Dashboard V2",
+  "description": "Hệ thống quản lý cửa hàng điện thoại, điện máy, sửa chữa, bảo hành, trả góp và cầm đồ ChViet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

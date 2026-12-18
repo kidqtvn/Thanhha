@@ -1,0 +1,619 @@
+{
+  "entities": {
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Store profile, branches, staff members, and shift closing configuration owned by a store owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "shiftCloseTime": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "branches": {
+          "type": "array",
+          "description": "Bounded list of up to 10 branch names"
+        },
+        "staff": {
+          "type": "array",
+          "description": "Bounded list of up to 20 staff members (id, name, phone, optional email, optional avatar, role, roleKey, pin, branch)"
+        },
+        "customerGroups": {
+          "type": "array",
+          "description": "Bounded list of up to 15 customer group names"
+        },
+        "openingFunds": {
+          "type": "object",
+          "description": "Opening balances for cash, bank, and ewallet accounts"
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "phone",
+        "shiftCloseTime",
+        "branches",
+        "staff",
+        "seeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "IMEI or serial tracked device in store inventory with stock quantity.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Điện thoại", "Laptop", "Đồng hồ", "Phụ kiện"]
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "imei": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "condition": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "costPrice": {
+          "type": "number"
+        },
+        "sellPrice": {
+          "type": "number"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_stock", "sold", "repairing", "pawned"]
+        },
+        "warrantyMonths": {
+          "type": "number"
+        },
+        "imageKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sku",
+        "name",
+        "category",
+        "brand",
+        "imei",
+        "condition",
+        "quantity",
+        "costPrice",
+        "sellPrice",
+        "branch",
+        "status",
+        "warrantyMonths",
+        "imageKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "POS sales invoice with IMEI reference and payment details.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "itemName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "imei": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Tiền mặt", "Chuyển khoản", "Quẹt thẻ", "Trả góp"]
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "costAmount": {
+          "type": "number"
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "debtAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "partial", "cancelled"]
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "tradeInCredit": {
+          "type": "number"
+        },
+        "tradeInSummary": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "staffName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of up to 20 invoice line items"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "customerName",
+        "customerPhone",
+        "itemName",
+        "imei",
+        "branch",
+        "paymentMethod",
+        "totalAmount",
+        "costAmount",
+        "paidAmount",
+        "debtAmount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RepairTicket": {
+      "title": "RepairTicket",
+      "description": "Device repair and warranty intake ticket.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "deviceName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "imei": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "issueDesc": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "technician": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "partsCost": {
+          "type": "number"
+        },
+        "laborFee": {
+          "type": "number"
+        },
+        "totalCost": {
+          "type": "number"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["received", "repairing", "waiting_pickup", "returned"]
+        },
+        "receivedAtMs": {
+          "type": "number",
+          "description": "Device intake timestamp in milliseconds"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "customerName",
+        "customerPhone",
+        "deviceName",
+        "imei",
+        "issueDesc",
+        "technician",
+        "partsCost",
+        "laborFee",
+        "totalCost",
+        "branch",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinanceContract": {
+      "title": "FinanceContract",
+      "description": "Pawnshop collateral or installment payment contract.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "contractType": {
+          "type": "string",
+          "enum": ["pawn", "installment"]
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "assetName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "imei": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "principalAmount": {
+          "type": "number"
+        },
+        "paidAmount": {
+          "type": "number"
+        },
+        "interestRate": {
+          "type": "number"
+        },
+        "termMonths": {
+          "type": "number"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "overdue", "settled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "contractType",
+        "customerName",
+        "customerPhone",
+        "assetName",
+        "imei",
+        "principalAmount",
+        "paidAmount",
+        "interestRate",
+        "termMonths",
+        "branch",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CashbookEntry": {
+      "title": "CashbookEntry",
+      "description": "Cash, bank, and e-wallet receipt or disbursement transaction.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "txType": {
+          "type": "string",
+          "enum": ["thu", "chi"]
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "fundAccount": {
+          "type": "string",
+          "enum": ["cash", "bank", "ewallet"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "refCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "staffName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "txType",
+        "category",
+        "fundAccount",
+        "amount",
+        "note",
+        "branch",
+        "refCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerRecord": {
+      "title": "CustomerRecord",
+      "description": "Customer directory record with address, spend, and debt tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "tier": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "totalSpent": {
+          "type": "number"
+        },
+        "debtBalance": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "phone",
+        "address",
+        "tier",
+        "totalSpent",
+        "debtBalance",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Store profile, branches, and staff configuration documents"
+    },
+    "/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "IMEI and serial tracked inventory items"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "POS sales invoices"
+    },
+    "/repairs/{repairId}": {
+      "schema": { "$ref": "#/entities/RepairTicket" },
+      "description": "Repair and warranty tickets"
+    },
+    "/contracts/{contractId}": {
+      "schema": { "$ref": "#/entities/FinanceContract" },
+      "description": "Pawn and installment contracts"
+    },
+    "/cashbook/{txId}": {
+      "schema": { "$ref": "#/entities/CashbookEntry" },
+      "description": "Cashbook income and expense ledger"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Customer directory and debt ledger"
+    }
+  }
+}
